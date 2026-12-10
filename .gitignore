@@ -1,0 +1,11 @@
+# Python
+__pycache__/
+*.pyc
+
+# Temporales del ensamblado y salidas pesadas (se regeneran con pre_ensamble.py)
+episodios/*/ensamble_*/
+episodios/*/corte_base.mp4
+
+# Sistema
+Thumbs.db
+.DS_Store

@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Roots Health — Curcumin absorption</title>
+<!--
+  Animación de 15 s a 1920x1080. Idioma por defecto: inglés (para el video).
+    ?lang=es   versión en español, para revisión
+    ?t=15      muestra un fotograma fijo en ese segundo
+  Teclas:  R reiniciar  ·  F pantalla completa  ·  E exportar a video (tarda 15 s)
+
+  Las cifras son relativas (1x frente a "hasta 21x" = +2,000 %). Proceden de
+  Shoba et al., Planta Medica 1998: 2 g de curcumina + 20 mg de piperina.
+  El aceite de oliva NO formó parte de esa medición.
+-->
+<style>
+  html, body { margin: 0; height: 100%; background: #FBF7EE; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center; }
+  canvas { width: min(100vw, 177.778vh); height: auto; aspect-ratio: 16 / 9; display: block; }
+  :fullscreen body, :fullscreen canvas { cursor: none; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080" role="img"
+        aria-label="Curcumin alone compared with curcumin plus black pepper and olive oil"></canvas>
+<script>
+"use strict";
+const TXT = {
+  en: {
+    title: "How much curcumin reaches your blood?",
+    sub: "Turmeric’s golden pigment dissolves in fat, not in water",
+    left: "Curcumin on its own", right: "With black pepper + extra virgin olive oil",
+    gut: "INSIDE THE SMALL INTESTINE", wall: "intestinal wall", blood: "BLOODSTREAM",
+    leftNote: "Very little gets through",
+    pepper: "Black pepper (piperine) slows its breakdown", oil: "Olive oil helps it dissolve",
+    chart: "Relative curcumin in blood", barA: "Alone", barB: "With piperine",
+    big: "up to +2,000%",
+    foot1: "Figure from one small 1998 human study (Shoba et al., Planta Medica): 2 g curcumin extract with 20 mg piperine. Olive oil was not part of that measurement.",
+    foot2: "Later studies vary. Illustration not to scale. Educational content, not medical advice."
+  },
+  es: {
+    title: "¿Cuánta curcumina llega a tu sangre?",
+    sub: "El pigmento dorado de la cúrcuma se disuelve en grasa, no en agua",
+    left: "Curcumina sola", right: "Con pimienta negra + aceite de oliva virgen extra",
+    gut: "DENTRO DEL INTESTINO DELGADO", wall: "pared intestinal", blood: "TORRENTE SANGUÍNEO",
+    leftNote: "Pasa muy poca",
+    pepper: "La pimienta negra (piperina) frena su eliminación", oil: "El aceite de oliva ayuda a disolverla",
+    chart: "Curcumina relativa en sangre", barA: "Sola", barB: "Con piperina",
+    big: "hasta +2.000 %",
+    foot1: "Cifra de un pequeño estudio en humanos de 1998 (Shoba et al., Planta Medica): 2 g de extracto de curcumina con 20 mg de piperina. No incluyó aceite de oliva.",
+    foot2: "Estudios posteriores varían. Ilustración no a escala. Contenido educativo, no es consejo médico."
+  }
+};
+const params = new URLSearchParams(location.search);
+const L = TXT[params.get("lang")] || TXT.en;
+const DUR = 15;
+const C = { ink: "#2F2A22", soft: "#6E6557", gold: "#E8A317", goldDark: "#B97A00",
+            olive: "#66792A", pepper: "#3A332C", wall: "#F2C9B8", wallLine: "#D9957E",
+            blood: "#F6DAD3", card: "#FFFFFF", grey: "#B9AF9E" };
+const canvas = document.getElementById("c");
+const ctx = canvas.getContext("2d");
+
+const clamp = v => Math.max(0, Math.min(1, v));
+const ease = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+const lerp = (a, b, k) => a + (b - a) * k;
+// Pseudoaleatorio fijo: la animación es idéntica en cada reproducción.
+const rnd = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+
+function text(str, x, y, size, color, { weight = 400, align = "center", max, serif = false } = {}) {
+  const family = serif ? "Georgia, 'Times New Roman', serif" : "'Segoe UI', Arial, sans-serif";
+  ctx.font = `${weight} ${size}px ${family}`;
+  ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle";
+  ctx.fillText(str, x, y, max);
+}
+function box(x, y, w, h, r, fill) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r); ctx.fillStyle = fill; ctx.fill();
+}
+function dot(x, y, r, color, alpha = 1) {
+  if (alpha <= 0) return;
+  ctx.globalAlpha = alpha; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fillStyle = color; ctx.fill(); ctx.globalAlpha = 1;
+}
+
+// Un panel: partículas en el intestino; algunas atraviesan la pared hacia la sangre.
+function panel(x0, boosted, t) {
+  const w = 880, y0 = 215, h = 560;
+  ctx.save();
+  ctx.shadowColor = "rgba(90,70,30,.12)"; ctx.shadowBlur = 30; ctx.shadowOffsetY = 10;
+  box(x0, y0, w, h, 28, C.card);
+  ctx.restore();
+  text(boosted ? L.right : L.left, x0 + w / 2, y0 + 48, 36, boosted ? C.olive : C.ink, { weight: 700, max: w - 60 });
+  text(L.gut, x0 + 40, y0 + 108, 19, C.soft, { weight: 600, align: "left" });
+
+  const wallY = y0 + 350;
+  box(x0 + 24, y0 + 440, w - 48, 96, 20, C.blood);
+  // Pared con vellosidades.
+  ctx.beginPath(); ctx.moveTo(x0 + 24, wallY + 90);
+  ctx.lineTo(x0 + 24, wallY);
+  const n = 13, step = (w - 48) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x0 + 24 + i * step, sway = Math.sin(t * 1.4 + i) * 4;
+    ctx.bezierCurveTo(a + step * .15 + sway, wallY - 78, a + step * .85 + sway, wallY - 78, a + step, wallY);
+  }
+  ctx.lineTo(x0 + w - 24, wallY + 90); ctx.closePath();
+  ctx.fillStyle = C.wall; ctx.fill(); ctx.strokeStyle = C.wallLine; ctx.lineWidth = 3; ctx.stroke();
+  text(L.wall, x0 + w / 2, wallY + 45, 24, "#8E4A36", { weight: 600 });
+  text(L.blood, x0 + 44, y0 + 462, 19, "#8E4A36", { weight: 600, align: "left" });
+
+  // Proporción 2 : 42 = 1 : 21, es decir, hasta +2000 %.
+  const total = 60, crossers = boosted ? 42 : 2;
+  for (let i = 0; i < total; i++) {
+    const crosses = Math.floor((i + 1) * crossers / total) > Math.floor(i * crossers / total);
+    const start = 1.6 + rnd(i + 1) * 5.5;
+    const bx = x0 + 60 + rnd(i + 101) * (w - 120);
+    const by = y0 + 140 + rnd(i + 201) * 120;
+    const wobX = Math.sin(t * (1 + rnd(i + 3)) + i) * 14;
+    const wobY = Math.cos(t * (1.2 + rnd(i + 4)) + i * 2) * 10;
+    let x = bx + wobX, y = by + wobY, alpha = ease((t - .6 - rnd(i + 5)) / .8), r = 11;
+    const k = ease((t - start) / 3);
+    if (crosses) {
+      const tx = boosted ? x0 + 290 + rnd(i + 301) * (w - 350) : x0 + (i < total / 2 ? 420 : 640);
+      const ty = y0 + 478 + rnd(i + 401) * 42;
+      x = lerp(x, tx + Math.sin(t * 1.5 + i) * 8, k);
+      y = lerp(y, ty + Math.cos(t * 2 + i) * 3, k);
+    } else {
+      x += ((t - start) > 0 ? (t - start) * 6 : 0);
+      x = Math.min(x, x0 + w - 40);
+      alpha *= 1 - .55 * ease((t - start - 1) / 3);
+    }
+    dot(x, y, r, C.gold, alpha);
+    dot(x - 3, y - 3, 3.5, "#FFE3A0", alpha);
+  }
+
+  if (boosted) {
+    const a = ease((t - 1) / 1);
+    for (let i = 0; i < 16; i++) {  // gotas de aceite y granos de pimienta
+      const x = x0 + 70 + rnd(i + 501) * (w - 140) + Math.sin(t + i) * 10;
+      const y = y0 + 135 + rnd(i + 601) * 130 + Math.cos(t * .8 + i) * 8;
+      if (i % 2) { dot(x, y, 16, C.olive, .28 * a); dot(x - 5, y - 5, 4, "#FFFFFF", .8 * a); }
+      else dot(x, y, 8, C.pepper, .85 * a);
+    }
+  }
+}
+
+function pill(label, x, y, color, a) {
+  ctx.globalAlpha = a;
+  ctx.font = "600 23px 'Segoe UI', Arial, sans-serif";
+  const w = Math.min(ctx.measureText(label).width + 66, 560);
+  box(x - w / 2, y - 22, w, 44, 22, "#F4EEDF");
+  ctx.globalAlpha = a; dot(x - w / 2 + 24, y, 8, color, a); ctx.globalAlpha = a;
+  text(label, x + 16, y, 23, C.ink, { weight: 600, max: w - 66 });
+  ctx.globalAlpha = 1;
+}
+
+function render(t) {
+  ctx.fillStyle = "#FBF7EE"; ctx.fillRect(0, 0, 1920, 1080);
+
+  ctx.globalAlpha = ease(t / .8);
+  text(L.title, 960, 90, 66, C.ink, { weight: 700, serif: true, max: 1800 });
+  text(L.sub, 960, 160, 31, C.soft);
+  ctx.globalAlpha = 1;
+
+  panel(60, false, t);
+  panel(980, true, t);
+
+  const pills = ease((t - 2.2) / 1);
+  pill(L.pepper, 1182, 812, C.pepper, pills);
+  pill(L.oil, 1690, 812, C.olive, pills);
+
+  ctx.globalAlpha = ease((t - 6) / 1);
+  text(L.leftNote, 500, 812, 32, C.soft, { weight: 700 });
+  ctx.globalAlpha = 1;
+
+  // Barras comparativas (1x frente a 21x).
+  const a = ease((t - 7.5) / .8), grow = ease((t - 8.2) / 3);
+  ctx.globalAlpha = a;
+  text(L.chart, 60, 862, 29, C.ink, { weight: 700, align: "left" });
+  const x = 330, full = 1050;
+  text(L.barA, x - 24, 915, 28, C.soft, { weight: 600, align: "right" });
+  text(L.barB, x - 24, 975, 28, C.olive, { weight: 700, align: "right" });
+  box(x, 895, Math.max(full / 21 * grow, 6), 40, 8, C.grey);
+  box(x, 955, Math.max(full * grow, 6), 40, 8, C.gold);
+  text("1×", x + full / 21 * grow + 18, 915, 30, C.soft, { weight: 700, align: "left" });
+  const factor = Math.round(1 + 20 * grow);
+  text(factor + "×", x + full * grow + 18, 975, 30, C.goldDark, { weight: 700, align: "left" });
+  ctx.globalAlpha = ease((t - 11) / .8);
+  text(L.big, 1670, 915, 58, C.goldDark, { weight: 700, serif: true, max: 420 });
+  ctx.globalAlpha = a;
+  text(L.foot1, 960, 1026, 23, C.soft, { max: 1820 });
+  text(L.foot2, 960, 1058, 23, C.soft, { max: 1820 });
+  ctx.globalAlpha = 1;
+}
+
+let t0 = performance.now(), frozen = params.has("t") ? Number(params.get("t")) : null;
+let recorder = null;
+function loop(now) {
+  const t = frozen ?? Math.min((now - t0) / 1000, DUR);
+  render(t);
+  if (recorder && recorder.state === "recording" && t >= DUR) recorder.stop();
+  requestAnimationFrame(loop);
+}
+
+function restart() { frozen = null; t0 = performance.now(); }
+
+function exportVideo() {
+  if (recorder && recorder.state === "recording") return;
+  const type = ["video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm"]
+    .find(m => MediaRecorder.isTypeSupported(m));
+  const chunks = [];
+  restart(); render(0);
+  recorder = new MediaRecorder(canvas.captureStream(30), { mimeType: type, videoBitsPerSecond: 12e6 });
+  recorder.ondataavailable = e => chunks.push(e.data);
+  recorder.onstop = () => {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob(chunks, { type }));
+    link.download = "absorcion_curcumina." + (type.startsWith("video/mp4") ? "mp4" : "webm");
+    link.click();
+  };
+  recorder.start();
+}
+
+addEventListener("keydown", e => {
+  const key = e.key.toLowerCase();
+  if (key === "r") restart();
+  if (key === "e") exportVideo();
+  if (key === "f") document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+});
+render(frozen ?? 0);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
